@@ -1,41 +1,36 @@
-const Joi = require('joi');
+const { z } = require('zod');
 
-const createNotificationSchema = Joi.object({
-  user_id: Joi.string()
-    .uuid({ version: 'uuidv4' })
-    .required(),
-  type: Joi.string()
-    .max(50)
-    .required()
-    .example('new_follower'),
-  data: Joi.object()
-    .default({})
-    .example({ follower_name: 'Dave', profile_url: '/u/dave' }),
-  delivery_meta: Joi.object()
-    .default({})
-    .example({ email: 'sent', push: 'pending', sms: 'skipped' })
+const createNotificationSchema = z.object({
+  user_id: z.string().uuid(),
+  type: z.string().max(50),
+  data: z.record(z.unknown()).default({}),
+  delivery_meta: z.record(z.unknown()).default({}),
 });
 
-const updateDeliveryStatusSchema = Joi.object({
-  channel: Joi.string()
-    .required()
-    .valid('email', 'push', 'sms', 'in_app')
-    .example('email'),
-  status: Joi.string()
-    .required()
-    .valid('pending', 'sent', 'failed', 'skipped', 'bounced')
-    .example('sent')
+const updateDeliveryStatusSchema = z.object({
+  channel: z.enum(['email', 'push', 'sms', 'in_app']),
+  status: z.enum(['pending', 'sent', 'failed', 'skipped', 'bounced']),
 });
 
-const markMultipleAsReadSchema = Joi.object({
-  notificationIds: Joi.array()
-    .items(Joi.string().uuid({ version: 'uuidv4' }))
-    .min(1)
-    .required()
+const markMultipleAsReadSchema = z.object({
+  notificationIds: z.array(z.string().uuid()).min(1),
 });
+
+const notificationIdParamSchema = z.object({
+  id: z.uuid(),
+});
+
+const cleanupNotificationsQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(3650).default(30),
+});
+
+const emptyBodySchema = z.object({});
 
 module.exports = {
   createNotificationSchema,
   updateDeliveryStatusSchema,
-  markMultipleAsReadSchema
+  markMultipleAsReadSchema,
+  notificationIdParamSchema,
+  cleanupNotificationsQuerySchema,
+  emptyBodySchema,
 };

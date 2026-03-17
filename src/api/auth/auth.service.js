@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const Mailer = require('../../utils/mailer');
 const bcryptUtil = require('../../utils/bcrypt');
 const UserRepository = require('../user/user.repository');
+const NotificationService = require('../notification/notification.service');
 
 // Helper function to sign JWT tokens
 const signToken = (payload, expiresIn = '1d') => {
@@ -12,6 +13,7 @@ class AuthService {
     constructor() {
         this.userRepository = UserRepository;
         this.mailer = new Mailer();
+        this.notificationService = new NotificationService();
     }
 
     /**
@@ -31,7 +33,7 @@ class AuthService {
         const newUser = await this.userRepository.create(userData);
 
         const verificationToken = signToken({ userId: newUser.id });
-        const verificationLink = `${process.env.URL}/api/v1/auth/verify-email?token=${verificationToken}`;
+        const verificationLink = `${process.env.URL}/api/v1/auth/verify-email/${encodeURIComponent(verificationToken)}`;
         await this.mailer.sendVerificationEmail(email, verificationLink);
 
         newUser.password = undefined;
@@ -49,16 +51,21 @@ class AuthService {
         // Create notification for successful email verification
         const user = await this.userRepository.findById(decoded.userId);
         if (user) {
-            await this.notificationService.createNotification(
-                decoded.userId,
-                'email_verified',
-                {
-                    email: user.email,
-                    verified_at: new Date().toISOString(),
-                    message: 'Your email has been successfully verified!'
-                },
-                { email: 'skipped', push: 'pending', in_app: 'delivered' }
-            );
+            try {
+                await this.notificationService.createNotification(
+                    decoded.userId,
+                    'email_verified',
+                    {
+                        email: user.email,
+                        verified_at: new Date().toISOString(),
+                        message: 'Your email has been successfully verified!'
+                    },
+                    { email: 'skipped', push: 'pending', in_app: 'delivered' }
+                );
+            } catch (err) {
+                // Keep email verification successful even if notification creation fails.
+                console.warn('Post-verify notification failed:', err?.message || err);
+            }
         }
     }
 

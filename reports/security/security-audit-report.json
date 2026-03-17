@@ -1,0 +1,12 @@
+{
+  "auditRunId": "RUN-060fb77b-d223-4221-aa19-9e417065cce9",
+  "scope": "full-backend-repository",
+  "generatedAt": "2026-03-17T08:15:36.790Z",
+  "findings": [],
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  }
+}

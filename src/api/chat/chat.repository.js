@@ -58,10 +58,11 @@ class ChatRepository {
         return message;
     }
 
-    async getMessages(sessionId) {
+    async getMessages(sessionId, limit = 500) {
         return await ChatMessage.findAll({
             where: { sessionId },
-            order: [['created_at', 'ASC']]
+            order: [['created_at', 'ASC']],
+            limit
         });
     }
 }

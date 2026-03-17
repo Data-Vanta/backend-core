@@ -5,6 +5,17 @@ class NotificationService {
     this.notificationRepository = NotificationRepository;
   }
 
+  restrictAdminOperation(actorRole) {
+    if (actorRole === 'Admin') {
+      return;
+    }
+
+    throw {
+      statusCode: 403,
+      message: 'Admin access required for this operation'
+    };
+  }
+
   /**
    * Create a new notification
    */
@@ -117,9 +128,10 @@ class NotificationService {
   /**
    * Get a single notification by ID
    */
-  async getNotificationById(notificationId) {
-    const notification = await this.notificationRepository.findById(
-      notificationId
+  async getNotificationById(notificationId, userId) {
+    const notification = await this.notificationRepository.findByIdForUser(
+      notificationId,
+      userId
     );
 
     if (!notification) {
@@ -135,9 +147,10 @@ class NotificationService {
   /**
    * Mark a single notification as read
    */
-  async markNotificationAsRead(notificationId) {
-    const notification = await this.notificationRepository.findById(
-      notificationId
+  async markNotificationAsRead(notificationId, userId) {
+    const notification = await this.notificationRepository.findByIdForUser(
+      notificationId,
+      userId
     );
 
     if (!notification) {
@@ -147,14 +160,14 @@ class NotificationService {
       };
     }
 
-    await this.notificationRepository.markAsRead(notificationId);
-    return await this.notificationRepository.findById(notificationId);
+    await this.notificationRepository.markAsReadForUser(notificationId, userId);
+    return await this.notificationRepository.findByIdForUser(notificationId, userId);
   }
 
   /**
    * Mark multiple notifications as read
    */
-  async markMultipleAsRead(notificationIds) {
+  async markMultipleAsRead(notificationIds, userId) {
     if (!Array.isArray(notificationIds) || notificationIds.length === 0) {
       throw { 
         statusCode: 400, 
@@ -162,7 +175,7 @@ class NotificationService {
       };
     }
 
-    await this.notificationRepository.markMultipleAsRead(notificationIds);
+    await this.notificationRepository.markMultipleAsReadForUser(notificationIds, userId);
     return { message: `${notificationIds.length} notification(s) marked as read` };
   }
 
@@ -204,7 +217,8 @@ class NotificationService {
   /**
    * Update notification delivery status
    */
-  async updateDeliveryStatus(notificationId, channel, status) {
+  async updateDeliveryStatus(notificationId, channel, status, actorRole) {
+    this.restrictAdminOperation(actorRole);
     const notification = await this.notificationRepository.findById(
       notificationId
     );
@@ -230,9 +244,10 @@ class NotificationService {
   /**
    * Delete a notification
    */
-  async deleteNotification(notificationId) {
-    const notification = await this.notificationRepository.findById(
-      notificationId
+  async deleteNotification(notificationId, userId) {
+    const notification = await this.notificationRepository.findByIdForUser(
+      notificationId,
+      userId
     );
 
     if (!notification) {
@@ -242,13 +257,14 @@ class NotificationService {
       };
     }
 
-    await this.notificationRepository.deleteById(notificationId);
+    await this.notificationRepository.deleteByIdForUser(notificationId, userId);
   }
 
   /**
    * Delete old notifications (cleanup)
    */
-  async cleanupOldNotifications(days = 30) {
+  async cleanupOldNotifications(days = 30, actorRole) {
+    this.restrictAdminOperation(actorRole);
     const deleted = await this.notificationRepository.deleteOldNotifications(days);
     return { 
       message: `Deleted notifications older than ${days} days`,
@@ -262,7 +278,8 @@ class NotificationService {
    * @param {object} data - notification data including optional message
    * @param {object} deliveryMeta - delivery channels
    */
-  async broadcastToAllUsers(type, data = {}, deliveryMeta = {}) {
+  async broadcastToAllUsers(type, data = {}, deliveryMeta = {}, actorRole) {
+    this.restrictAdminOperation(actorRole);
     if (!type) {
       throw { 
         statusCode: 400, 
@@ -271,10 +288,25 @@ class NotificationService {
     }
 
     const User = require('../user/user.model');
-    const users = await User.findAll({
-      attributes: ['id'],
-      where: { isVerified: true }
-    });
+    const users = [];
+    const batchSize = 100;
+    let offset = 0;
+    while (true) {
+      const batch = await User.findAll({
+        attributes: ['id'],
+        where: { isVerified: true },
+        limit: batchSize,
+        offset,
+        order: [['id', 'ASC']]
+      });
+
+      if (batch.length === 0) {
+        break;
+      }
+
+      users.push(...batch);
+      offset += batch.length;
+    }
 
     // Generate message based on type if not provided
     const notificationData = {
@@ -307,7 +339,8 @@ class NotificationService {
    * @param {object} data - notification data including optional message
    * @param {object} deliveryMeta - delivery channels
    */
-  async broadcastToUsers(userIds, type, data = {}, deliveryMeta = {}) {
+  async broadcastToUsers(userIds, type, data = {}, deliveryMeta = {}, actorRole) {
+    this.restrictAdminOperation(actorRole);
     if (!Array.isArray(userIds) || userIds.length === 0) {
       throw { 
         statusCode: 400, 

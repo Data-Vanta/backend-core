@@ -1,19 +1,19 @@
-const Joi = require("joi");
+const { z } = require('zod');
 
-const createRoleSchema = Joi.object({
-    name: Joi.string().min(2).max(50).required()
+const createRoleSchema = z.object({
+  name: z.string().min(2).max(50),
 });
 
-const updateRoleSchema = Joi.object({
-    name: Joi.string().min(2).max(50).optional()
+const updateRoleSchema = z.object({
+  name: z.string().min(2).max(50).optional(),
 });
 
-const addPermissionSchema = Joi.object({
-    perm_id: Joi.number().integer().required()
+const addPermissionSchema = z.object({
+  perm_id: z.number().int(),
 });
 
-const addPermissionsSchema = Joi.object({
-    perm_ids: Joi.array().items(Joi.number().integer()).min(1).required()
+const addPermissionsSchema = z.object({
+  perm_ids: z.array(z.number().int()).min(1),
 });
 
 module.exports = { createRoleSchema, updateRoleSchema, addPermissionSchema, addPermissionsSchema };

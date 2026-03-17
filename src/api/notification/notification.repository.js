@@ -66,6 +66,19 @@ class NotificationRepository {
     });
   }
 
+  async findByIdForUser(id, userId) {
+    return await Notification.findOne({
+      where: { id, user_id: userId },
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: { exclude: ['password'] }
+        }
+      ]
+    });
+  }
+
   /**
    * Get notifications by type
    */
@@ -98,6 +111,13 @@ class NotificationRepository {
     );
   }
 
+  async markAsReadForUser(id, userId) {
+    return await Notification.update(
+      { read_at: new Date() },
+      { where: { id, user_id: userId } }
+    );
+  }
+
   /**
    * Mark multiple notifications as read
    */
@@ -105,6 +125,13 @@ class NotificationRepository {
     return await Notification.update(
       { read_at: new Date() },
       { where: { id: notificationIds } }
+    );
+  }
+
+  async markMultipleAsReadForUser(notificationIds, userId) {
+    return await Notification.update(
+      { read_at: new Date() },
+      { where: { id: notificationIds, user_id: userId } }
     );
   }
 
@@ -150,6 +177,10 @@ class NotificationRepository {
    */
   async deleteById(id) {
     return await Notification.destroy({ where: { id } });
+  }
+
+  async deleteByIdForUser(id, userId) {
+    return await Notification.destroy({ where: { id, user_id: userId } });
   }
 
   /**

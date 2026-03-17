@@ -10,7 +10,9 @@ class UserController {
      * Gets all users by calling the user service.
      */
     getAllUsers = asyncFun(async (req, res) => {
-        const users = await userService.getAllUsers();
+        const limit = Math.min(parseInt(req.query.limit, 10) || 100, 100);
+        const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+        const users = await userService.getAllUsers(limit, offset);
         return success(res, "Users fetched successfully", users);
     });
 
@@ -18,7 +20,7 @@ class UserController {
      * Gets a single user by ID.
      */
     getUserById = asyncFun(async (req, res) => {
-        const user = await userService.getUserById(req.params.id);
+        const user = await userService.getUserById(req.params.id, req.user.id, req.user.role);
         return success(res, "User found", user);
     });
 
@@ -26,7 +28,7 @@ class UserController {
      * Updates a user.
      */
     updateUser = asyncFun(async (req, res) => {
-        const updatedUser = await userService.updateUser(req.params.id, req.body);
+        const updatedUser = await userService.updateUser(req.params.id, req.body, req.user.id, req.user.role);
         return success(res, "User updated successfully", updatedUser);
     });
 
@@ -34,7 +36,7 @@ class UserController {
      * Deletes a user.
      */
     deleteUser = asyncFun(async (req, res) => {
-        await userService.deleteUser(req.params.id);
+        await userService.deleteUser(req.params.id, req.user.id, req.user.role);
         // A 204 No Content response is standard for a successful deletion
         return success(res, "User deleted successfully", null, 204);
     });

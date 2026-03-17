@@ -22,9 +22,9 @@
     "dotenv": "^17.2.1",
     "ejs": "^3.1.10",
     "express": "^5.1.0",
+    "express-rate-limit": "^7.5.1",
     "express-session": "^1.18.2",
     "helmet": "^8.1.0",
-    "joi": "^18.0.1",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
     "nodemailer": "^7.0.5",
@@ -33,7 +33,10 @@
     "path": "^0.12.7",
     "pg": "^8.16.3",
     "sequelize": "^6.37.7",
-    "uuid": "^11.1.0"
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^11.1.0",
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "nodemon": "^3.1.10",
@@ -43,6 +46,10 @@
     "start": "nodemon src/index.js",
     "seed": "node src/seeds/seedRolesPermissions.js",
     "check:associations": "node src/seeds/checkAssociations.js",
+    "audit:security": "node scripts/security/run-security-audit.js",
+    "audit:security:validate": "node scripts/security/validate-report.js --run-audit --write-summary",
+    "openapi:generate": "node scripts/security/generate-openapi.js",
+    "openapi:check-drift": "node scripts/security/check-openapi-drift.js",
     "test": "echo \"Error: no test specified\" && exit 1",
     "test:setup": "node scripts/setup-test-data.js",
     "test:analyze": "node scripts/run-analyze.js",

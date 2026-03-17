@@ -1,25 +1,34 @@
-const Joi = require('joi');
+const { z } = require('zod');
 
-// Schema to validate the request body for the handleMissingValues endpoint
-const handleMissingValuesSchema = Joi.object({
-  column: Joi.string().required().messages({
-    'string.empty': 'Column name is required.',
-    'any.required': 'Column name is required.'
+const fileIdParamSchema = z.object({
+  fileId: z.string().uuid(),
+});
+
+// Conditional: fillValue required when strategy === 'fill', forbidden otherwise
+const handleMissingValuesSchema = z.object({
+  column: z.string().min(1, 'Column name is required.'),
+  strategy: z.enum(['drop', 'mean', 'median', 'mode', 'fill'], {
+    errorMap: () => ({ message: 'Strategy must be one of [drop, mean, median, mode, fill].' }),
   }),
-  strategy: Joi.string().valid('drop', 'mean', 'median', 'mode', 'fill').required().messages({
-    'any.only': 'Strategy must be one of [drop, mean, median, mode, fill].',
-    'any.required': 'Strategy is required.'
-  }),
-  // 'fillValue' is only allowed and required when the strategy is 'fill'
-  fillValue: Joi.any().when('strategy', {
-    is: 'fill',
-    then: Joi.required(),
-    otherwise: Joi.forbidden()
-  }).messages({
-    'any.required': 'A fillValue is required when using the "fill" strategy.'
-  })
+  fillValue: z.any().optional(),
+}).superRefine((data, ctx) => {
+  if (data.strategy === 'fill' && data.fillValue === undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'A fillValue is required when using the "fill" strategy.',
+      path: ['fillValue'],
+    });
+  }
+  if (data.strategy !== 'fill' && data.fillValue !== undefined) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'fillValue is not allowed when strategy is not "fill".',
+      path: ['fillValue'],
+    });
+  }
 });
 
 module.exports = {
-  handleMissingValuesSchema
+  fileIdParamSchema,
+  handleMissingValuesSchema,
 };
