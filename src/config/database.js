@@ -22,8 +22,16 @@ const sequelize = new Sequelize(connectionString, {
   logging: false
 });
 
+const connectorConfig = {
+  encryptionKey: process.env.CONNECTOR_ENCRYPTION_KEY || '',
+  queryTimeoutMs: Number(process.env.CONNECTOR_QUERY_TIMEOUT_MS || 15000),
+  defaultQueryLimit: Number(process.env.CONNECTOR_DEFAULT_QUERY_LIMIT || 100),
+  maxQueryLimit: Number(process.env.CONNECTOR_MAX_QUERY_LIMIT || 1000),
+};
+
 sequelize.authenticate()
   .then(() => console.log('Database connected'))
   .catch(err => console.error('Database connection error:', err));
 
 module.exports = sequelize;
+module.exports.connectorConfig = connectorConfig;

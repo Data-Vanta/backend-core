@@ -1,0 +1,86 @@
+version: '3.8'
+
+# Connector integration test databases.
+# These run on separate ports so they never collide with the main docker-compose.yml services.
+#
+# Quick start:
+#   docker compose -f docker-compose.test.yml up -d   # start containers
+#   npm run seed:test-dbs                              # seed 1 500 products + 300 orders into all 3 DBs
+#   npm run test:connectors:db                         # run real DB integration tests
+#
+# Re-seed any time (idempotent — drops and recreates tables/collections):
+#   npm run seed:test-dbs
+#
+# Connection strings (copy into .env or export before running tests):
+#   TEST_PG_URL=postgres://conntest:conntest_pass@localhost:5434/connectors_test
+#   TEST_MYSQL_URL=mysql://conntest:conntest_pass@localhost:3307/connectors_test
+#   TEST_MONGO_URL=mongodb://conntest:conntest_pass@localhost:27018/connectors_test?authSource=admin
+
+services:
+
+  # ─── PostgreSQL 15 ────────────────────────────────────────────────────────────
+  postgres-connector:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: connectors_test
+      POSTGRES_USER: conntest
+      POSTGRES_PASSWORD: conntest_pass
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgconn_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conntest -d connectors_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ─── MySQL 8.0 ────────────────────────────────────────────────────────────────
+  mysql-connector:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: connectors_test
+      MYSQL_USER: conntest
+      MYSQL_PASSWORD: conntest_pass
+      MYSQL_ROOT_PASSWORD: conntest_root_pass
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysqlconn_data:/var/lib/mysql
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uconntest", "-pconntest_pass"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ─── MongoDB 7.0 ──────────────────────────────────────────────────────────────
+  mongo-connector:
+    image: mongo:7.0
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_DATABASE: connectors_test
+      MONGO_INITDB_ROOT_USERNAME: conntest
+      MONGO_INITDB_ROOT_PASSWORD: conntest_pass
+    ports:
+      - "27018:27017"
+    volumes:
+      - mongoconn_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  pgconn_data:
+  mysqlconn_data:
+  mongoconn_data:

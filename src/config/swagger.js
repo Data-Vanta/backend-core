@@ -9,7 +9,7 @@ const options = {
       description: 'Complete API documentation for the user authentication and management system',
       contact: {
         name: 'Backend Team',
-        url: 'https://github.com/Data-Vanta/user-auth',
+        url: 'https://github.com/orgs/Data-Vanta',
       },
     },
     servers: [
@@ -86,6 +86,7 @@ const options = {
     './src/api/process/process.route.js',
     './src/api/chat/chat.route.js',
     './src/api/notification/notification.route.js',
+    './src/api/connectors/connectors.route.js',
   ],
 };
 
