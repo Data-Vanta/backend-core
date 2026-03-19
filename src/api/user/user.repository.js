@@ -6,9 +6,14 @@ class UserRepository {
     return await User.create(userData);
   }
 
-  async findAll() {
+  async findAll(limit = 100, offset = 0) {
     // Exclude password from all general queries
-    return await User.findAll({ attributes: { exclude: ['password'] } });
+    return await User.findAll({
+      attributes: { exclude: ['password'] },
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
   }
 
   async findById(id) {

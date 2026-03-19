@@ -23,8 +23,8 @@ class FileService {
    * @param {string} userId - The ID of the user.
    * @returns {Promise<object[]>}
    */
-  async getFilesByUser(userId) {
-    return await this.fileRepository.findAllByUserId(userId);
+  async getFilesByUser(userId, limit = 50, offset = 0) {
+    return await this.fileRepository.findAllByUserId(userId, limit, offset);
   }
 
   /**

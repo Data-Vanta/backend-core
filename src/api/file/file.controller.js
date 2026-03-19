@@ -29,7 +29,9 @@ class FileController {
    * Handles request to get all files for the authenticated user.
    */
   getFiles = asyncFun(async (req, res) => {
-    const files = await fileService.getFilesByUser(req.user.id);
+    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 100);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const files = await fileService.getFilesByUser(req.user.id, limit, offset);
     return response.success(res, "Files retrieved successfully", files);
   });
 

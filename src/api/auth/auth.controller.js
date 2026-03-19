@@ -5,6 +5,15 @@ const AuthService = require('./auth.service');
 // Instantiate the service once
 const authService = new AuthService();
 
+function resolveToken(req) {
+    const authHeader = req.headers['authorization'];
+    if (authHeader && /^Bearer\s+/i.test(authHeader)) {
+        return authHeader.replace(/^Bearer\s+/i, '').trim();
+    }
+
+    return req.params?.token || req.body?.token;
+}
+
 class AuthController {
     /**
      * Handles signup request.
@@ -19,7 +28,8 @@ class AuthController {
      * Handles email verification by calling the service.
      */
     verifyEmail = asyncFun(async (req, res) => {
-        await authService.verifyEmail(req.query.token);
+        const token = resolveToken(req);
+        await authService.verifyEmail(token);
         // On success, render a view
         return res.render('email/Successful', {
             title: "Email Verified Successfully!",
@@ -34,7 +44,6 @@ class AuthController {
         const { email, password } = req.body;
         const { token, user } = await authService.signin(email, password);
 
-        res.header('x-auth-token', token); // Set auth token in header
         return response.success(res, "Sign in successful", { token, user });
     });
 
@@ -51,7 +60,7 @@ class AuthController {
      * Handles the final password change after reset.
      */
     changePassword = asyncFun(async (req, res) => {
-        const { token } = req.query;
+        const token = resolveToken(req);
         const { password } = req.body;
         await authService.changePassword(token, password);
 
@@ -62,7 +71,7 @@ class AuthController {
      * Renders the password reset form.
      */
     showResetPasswordForm = asyncFun(async (req, res) => {
-        const { token } = req.query;
+        const token = resolveToken(req);
         if (!token) {
             // Render a failure page if the token is missing
             return res.render('email/Failed', {
@@ -70,7 +79,7 @@ class AuthController {
                 message: "Invalid or missing password reset token."
             });
         }
-        const postUrl = `/api/v1/auth/change-password?token=${token}`;
+        const postUrl = `/api/v1/auth/change-password/${token}`;
         return res.render('email/resetPasswordForm', { token, postUrl });
     });
 

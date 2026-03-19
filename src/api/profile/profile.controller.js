@@ -24,7 +24,7 @@ class ProfileController {
    * Get profile by ID
    */
   getProfileById = asyncFun(async (req, res) => {
-    const profile = await profileService.getProfileById(req.params.id);
+    const profile = await profileService.getProfileById(req.params.id, req.user.id, req.user.role);
     return success(res, "Profile fetched successfully", profile);
   });
 
@@ -33,7 +33,7 @@ class ProfileController {
    */
   updateProfileById = asyncFun(async (req, res) => {
     //console.log(req.params.id)
-    const profile = await profileService.updateProfileById(req.params.id, req.body);
+    const profile = await profileService.updateProfileById(req.params.id, req.body, req.user.id, req.user.role);
     return success(res, "Profile updated successfully", profile);
   });
 
@@ -41,7 +41,7 @@ class ProfileController {
    * Delete profile by ID
    */
   deleteProfileById = asyncFun(async (req, res) => {
-    const result = await profileService.deleteProfileById(req.params.id);
+    const result = await profileService.deleteProfileById(req.params.id, req.user.id, req.user.role);
     return success(res, result.message, null, 204);
   });
 
@@ -61,7 +61,7 @@ class ProfileController {
   uploadProfilePicture = asyncFun(async (req, res) => {
     if (!req.file) return fail(res, "No file uploaded")
 
-    const profile = await profileService.changeProfilePicture(req.user.id, req.file.filename);
+    const profile = await profileService.changeProfilePicture(req.params.id, req.file.filename, req.user.id, req.user.role);
       return success(res, "Profile picture updated successfully", profile);
   });
 }

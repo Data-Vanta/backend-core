@@ -5,13 +5,28 @@ const response = require('../utils/ApiResponse');
 
 const userRepository = UserRepository;
 
+function extractBearerToken(req) {
+    const authHeader = req.headers['authorization'];
+    if (authHeader && /^Bearer\s+/i.test(authHeader)) {
+        return authHeader.replace(/^Bearer\s+/i, '').trim();
+    }
+    return null;
+}
+
 /**
  * Middleware to validate the JWT token.
  * It also checks if the user's email is verified.
  */
 exports.validateAuth = asyncFun(async (req, res, next) => {
-    const token = req.headers['x-auth-token'];
-    if (!token) return response.fail(res, "Access denied. No token provided.", [], 401);
+    const token = extractBearerToken(req);
+    if (!token) {
+        return response.fail(
+            res,
+            "Access denied. Provide Authorization header as Bearer <token>.",
+            [],
+            401
+        );
+    }
 
     try {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);

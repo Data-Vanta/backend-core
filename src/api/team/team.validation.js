@@ -1,28 +1,28 @@
-const Joi = require("joi");
+const { z } = require('zod');
 
-const createTeamSchema = Joi.object({
-    name: Joi.string().min(2).max(100).required(),
-    description: Joi.string().max(500).optional(),
-    roleName: Joi.string().min(2).max(100).optional()
+const createTeamSchema = z.object({
+  name: z.string().min(2).max(100),
+  description: z.string().max(500).optional(),
+  roleName: z.string().min(2).max(100).optional(),
 });
 
-const updateTeamSchema = Joi.object({
-    name: Joi.string().min(2).max(100).optional(),
-    description: Joi.string().max(500).optional()
+const updateTeamSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  description: z.string().max(500).optional(),
 });
 
-const addMemberSchema = Joi.object({
-    email: Joi.string().email().required(),
-    roleName: Joi.string().min(1).max(100).required()
+const addMemberSchema = z.object({
+  email: z.string().email(),
+  roleName: z.string().min(1).max(100),
 });
 
-const updateMemberRoleSchema = Joi.object({
-    role_id: Joi.number().integer().min(1).required()
+const updateMemberRoleSchema = z.object({
+  role_id: z.number().int().min(1),
 });
 
-module.exports = { 
-    createTeamSchema, 
-    updateTeamSchema, 
-    addMemberSchema, 
-    updateMemberRoleSchema 
+module.exports = {
+  createTeamSchema,
+  updateTeamSchema,
+  addMemberSchema,
+  updateMemberRoleSchema,
 };

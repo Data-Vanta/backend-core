@@ -1,8 +1,18 @@
 const ProfileRepository = require('./profile.repository');
 const UserRepository = require('../user/user.repository');
 const bcryptUtil = require('../../utils/bcrypt');
+const fs = require('fs');
+const path = require('path');
 
 class ProfileService {
+    ensureProfileAccess(targetUserId, actorUserId, actorRole) {
+      if (actorRole === 'Admin' || actorUserId === targetUserId) {
+        return;
+      }
+
+      throw { statusCode: 403, message: 'Access denied. You can only access your own profile.' };
+    }
+
   constructor() {
     this.profileRepository = ProfileRepository;
     this.userRepository = UserRepository;
@@ -38,7 +48,8 @@ class ProfileService {
     return profile;
   }
 
-  async getProfileById(userId) {
+  async getProfileById(userId, actorUserId, actorRole) {
+    this.ensureProfileAccess(userId, actorUserId, actorRole);
     const profile = await this.profileRepository.findById(userId);
     if (!profile) {
       throw { statusCode: 404, message: "Profile not found" };
@@ -46,7 +57,8 @@ class ProfileService {
     return profile;
   }
 
-  async updateProfileById(userId, updateData) {
+  async updateProfileById(userId, updateData, actorUserId, actorRole) {
+    this.ensureProfileAccess(userId, actorUserId, actorRole);
     const result = await this.profileRepository.updateByProifleId(userId, updateData);
     //console.log(updated)
     if (!result.count) {
@@ -56,7 +68,8 @@ class ProfileService {
     return await this.profileRepository.findById(result.profileId);
   }
 
-  async deleteProfileById(userId) {
+  async deleteProfileById(userId, actorUserId, actorRole) {
+    this.ensureProfileAccess(userId, actorUserId, actorRole);
     const deleted = await this.profileRepository.deleteByProfileId(userId);
     if (!deleted) {
       throw { statusCode: 404, message: "Profile not found" };
@@ -86,7 +99,8 @@ class ProfileService {
     return { message: "Password changed successfully" };
   }
 
-  async changeProfilePicture(userId, filename) {
+  async changeProfilePicture(userId, filename, actorUserId, actorRole) {
+    this.ensureProfileAccess(userId, actorUserId, actorRole);
 
     // Construct the file URL (adjust based on your server setup)
     const baseUrl = process.env.URL

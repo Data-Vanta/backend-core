@@ -17,9 +17,34 @@ const fileUpload = createUploadMiddleware({
   maxSize: 1024 * 1024 * 10 // 10 MB limit for Excel files
 });
 
-
 const uploadMiddleware = fileUpload.single('file');
 
+/**
+ * @swagger
+ * /file/upload:
+ *   post:
+ *     summary: Upload a file
+ *     description: Upload CSV or Excel file for processing
+ *     tags: [File]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *                 description: CSV or Excel file (max 10MB)
+ *     responses:
+ *       200:
+ *         description: File uploaded successfully
+ *       400:
+ *         description: Invalid file type or size exceeds limit
+ */
 router.post(
   "/upload", validateAuth,
   (req, res, next) => {
@@ -35,8 +60,21 @@ router.post(
   }, fileController.uploadFile
 );
 
-
-// GET /api/v1/files/ -> Get all files for the logged-in user
+/**
+ * @swagger
+ * /file:
+ *   get:
+ *     summary: Get all files
+ *     description: Retrieve all files uploaded by the authenticated user
+ *     tags: [File]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of files retrieved successfully
+ *       401:
+ *         description: Unauthorized - token required
+ */
 router.get("/", validateAuth, fileController.getFiles);
 
 // GET /api/v1/files/:id -> Get a single file by its ID
