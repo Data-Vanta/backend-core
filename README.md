@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Backend — Complete Documentation
+=======
+# Backend - Complete Documentation 
+>>>>>>> 176cbb22f841b5c06c93bba79377aca8c0cc0d55
 
 ## 📋 Table of Contents
 
