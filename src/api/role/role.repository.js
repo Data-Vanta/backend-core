@@ -6,12 +6,15 @@ class RoleRepository {
     return await Role.create(roleData);
   }
 
-  async findAll() {
+  async findAll(limit = 100, offset = 0) {
     return await Role.findAll({
       include: [{
         model: Permission,
         through: { attributes: [] }
-      }]
+      }],
+      limit,
+      offset,
+      order: [['role_id', 'ASC']]
     });
   }
 
@@ -58,7 +61,7 @@ class RoleRepository {
 
   async addPermissionsToRole(role_id, perm_ids = []) {
     const role = await this.findById(role_id);
-    const permissions = await Permission.findAll({ where: { perm_id: perm_ids } });
+    const permissions = await Permission.findAll({ where: { perm_id: perm_ids }, limit: perm_ids.length || 100 });
 
     if (role && permissions && permissions.length === perm_ids.length) {
       // Sequelize will create addPermissions for many-to-many relation

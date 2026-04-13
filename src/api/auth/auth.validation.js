@@ -1,20 +1,23 @@
 // src/api/auth/auth.validation.js
-const Joi = require("joi");
+const { z } = require('zod');
 
-const signupSchema = Joi.object({
-  name: Joi.string().min(3).max(50).required(),
-  email: Joi.string().email().required(),
-  password: Joi.string().min(6).required(),
-  role: Joi.string().valid('Admin', 'User').default('User')
+const signupSchema = z.object({
+  name: z.string().min(3).max(50),
+  email: z.email(),
+  password: z.string().min(6),
 });
 
-const signinSchema = Joi.object({
-  email: Joi.string().email().required(),
-  password: Joi.string().required()
+const signinSchema = z.object({
+  email: z.email(),
+  password: z.string().min(1),
 });
 
-const changePasswordSchema = Joi.object({
-  password: Joi.string().min(6).required()
+const forgetPasswordSchema = z.object({
+  email: z.email(),
 });
 
-module.exports = { signupSchema, signinSchema, changePasswordSchema };
+const changePasswordSchema = z.object({
+  password: z.string().min(6),
+});
+
+module.exports = { signupSchema, signinSchema, forgetPasswordSchema, changePasswordSchema };

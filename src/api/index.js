@@ -11,6 +11,8 @@ const fileRoutes = require('./file/file.route');
 const processRoutes = require('./process/process.route');
 const chatRoutes = require('./chat/chat.route');
 const notificationRoutes = require('./notification/notification.route');
+const connectorsRoutes = require('./connectors/connectors.route');
+const dashboardRoutes = require('./dashboard/dashboard.route');
 
 router.use('/auth', authRoutes);
 router.use('/user', userRoutes);
@@ -30,5 +32,11 @@ router.use('/chat', chatRoutes);
 
 // ALL notification-related routes will be prefixed with /notification
 router.use('/notification', notificationRoutes);
+
+// Database connectors routes
+router.use('/connectors', connectorsRoutes);
+
+// Dashboard routes
+router.use('/dashboard', dashboardRoutes);
 
 module.exports = router;

@@ -16,3 +16,17 @@ exports.error = (res, message = "Internal Server Error", statusCode = 500, error
   if (error) response.details = error; // optional extra debugging info
   return res.status(statusCode).json(response);
 };
+
+exports.connectorEvent = ({ event, connectorId = null, teamId = null, userId = null, meta = {} }) => {
+  const payload = {
+    scope: 'connectors',
+    event,
+    connectorId,
+    teamId,
+    userId,
+    meta,
+    timestamp: new Date().toISOString(),
+  };
+
+  console.log('[audit]', JSON.stringify(payload));
+};

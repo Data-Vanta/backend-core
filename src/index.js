@@ -25,6 +25,7 @@ sequelize.sync(syncOptions)
     console.log('Database, tables, and associations synced');
     app.listen(port, () => {
       console.log(`Server is running on http://localhost:${port}`);
+      console.log(`Swagger UI is available at http://localhost:${port}/api-docs`);
     });
   })
   .catch(err => console.error('Sync error:', err));

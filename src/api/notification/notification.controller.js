@@ -86,7 +86,8 @@ class NotificationController {
    */
   getNotificationById = asyncFun(async (req, res) => {
     const notification = await notificationService.getNotificationById(
-      req.params.id
+      req.params.id,
+      req.user.id
     );
 
     return success(res, "Notification fetched successfully", notification);
@@ -98,7 +99,8 @@ class NotificationController {
    */
   markAsRead = asyncFun(async (req, res) => {
     const notification = await notificationService.markNotificationAsRead(
-      req.params.id
+      req.params.id,
+      req.user.id
     );
 
     return success(res, "Notification marked as read", notification);
@@ -112,7 +114,8 @@ class NotificationController {
     const { notificationIds } = req.body;
 
     const result = await notificationService.markMultipleAsRead(
-      notificationIds
+      notificationIds,
+      req.user.id
     );
 
     return success(res, result.message, { count: notificationIds.length });
@@ -152,7 +155,8 @@ class NotificationController {
     const notification = await notificationService.updateDeliveryStatus(
       req.params.id,
       channel,
-      status
+      status,
+      req.user.role
     );
 
     return success(
@@ -167,7 +171,7 @@ class NotificationController {
    * DELETE /api/v1/notifications/:id
    */
   deleteNotification = asyncFun(async (req, res) => {
-    await notificationService.deleteNotification(req.params.id);
+    await notificationService.deleteNotification(req.params.id, req.user.id);
 
     return success(res, "Notification deleted successfully", null, 204);
   });
@@ -180,10 +184,44 @@ class NotificationController {
     const { days = 30 } = req.query;
 
     const result = await notificationService.cleanupOldNotifications(
-      parseInt(days)
+      parseInt(days),
+      req.user.role
     );
 
     return success(res, result.message, result);
+  });
+
+  /**
+   * Broadcast notification to all verified users
+   * POST /api/v1/notifications/broadcast/all
+   */
+  broadcastToAllUsers = asyncFun(async (req, res) => {
+    const { type, data, delivery_meta } = req.body;
+
+    const result = await notificationService.broadcastToAllUsers(
+      type,
+      data,
+      delivery_meta
+    );
+
+    return success(res, result.message, result, 201);
+  });
+
+  /**
+   * Broadcast notification to specific users
+   * POST /api/v1/notifications/broadcast/users
+   */
+  broadcastToUsers = asyncFun(async (req, res) => {
+    const { userIds, type, data, delivery_meta } = req.body;
+
+    const result = await notificationService.broadcastToUsers(
+      userIds,
+      type,
+      data,
+      delivery_meta
+    );
+
+    return success(res, result.message, result, 201);
   });
 }
 

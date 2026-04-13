@@ -20,23 +20,24 @@ const Notification = sequelize.define('Notification', {
   type: {
     type: DataTypes.STRING(50),
     allowNull: false,
-    // 'e.g., new_follower, message, system_alert'
+    comment: 'e.g., new_follower, message, system_alert'
   },
   data: {
     type: DataTypes.JSON,
     allowNull: false,
     defaultValue: {},
-    // 'Raw data needed to build the notification message'
+    comment: 'Raw data needed to build the notification message'
   },
   read_at: {
     type: DataTypes.DATE,
     allowNull: true,
-    // 'Timestamp when notification was read. Null if unread.'
+    comment: 'Timestamp when notification was read. Null if unread.'
   },
   delivery_meta: {
     type: DataTypes.JSON,
+    allowNull: false,
     defaultValue: {},
-    // 'Delivery status for different channels: {email, push, sms, etc}'
+    comment: 'Delivery status for different channels: {email, push, sms, etc}'
   }
 }, {
   timestamps: true,

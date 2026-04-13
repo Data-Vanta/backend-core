@@ -5,8 +5,13 @@ class FileRepository {
     return await File.create(fileData);
   }
 
-  async findAllByUserId(userId) {
-    return await File.findAll({ where: { userId } });
+  async findAllByUserId(userId, limit = 50, offset = 0) {
+    return await File.findAll({
+      where: { userId },
+      order: [['createdAt', 'DESC']],
+      limit,
+      offset
+    });
   }
 
   async findById(id) {

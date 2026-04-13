@@ -9,8 +9,12 @@ class TeamRepository {
     return await Team.create(teamData);
   }
 
-  async findAll() {
-    const teams = await Team.findAll();
+  async findAll(limit = 50, offset = 0) {
+    const teams = await Team.findAll({
+      limit,
+      offset,
+      order: [['createdAt', 'DESC']]
+    });
     // Attach members with role details for each team
     const results = [];
     for (const t of teams) {
@@ -68,9 +72,11 @@ class TeamRepository {
     return affectedCount > 0;
   }
 
-  async getTeamMembers(team_id) {
+  async getTeamMembers(team_id, limit = 100, offset = 0) {
     const members = await TeamMember.findAll({
       where: { team_id },
+      limit,
+      offset,
       include: [
         {
           model: User,
@@ -88,9 +94,11 @@ class TeamRepository {
     return members.map(m => ({ user: m.user, role: m.role }));
   }
 
-  async getUserTeams(user_id) {
+  async getUserTeams(user_id, limit = 50, offset = 0) {
     return await TeamMember.findAll({
       where: { user_id },
+      limit,
+      offset,
       include: [{
         model: Team,
         as: 'team'
@@ -102,7 +110,9 @@ class TeamRepository {
   async findTeamsByMembership(userId) {
     const memberships = await TeamMember.findAll({
       where: { user_id: userId },
-      attributes: ['team_id']
+      attributes: ['team_id'],
+      limit: 100,
+      order: [['team_id', 'ASC']]
     });
 
     const teamIds = memberships.map(m => m.team_id);

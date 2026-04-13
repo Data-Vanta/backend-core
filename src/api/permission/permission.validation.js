@@ -1,11 +1,11 @@
-const Joi = require("joi");
+const { z } = require('zod');
 
-const createPermissionSchema = Joi.object({
-    name: Joi.string().min(2).max(100).required()
+const createPermissionSchema = z.object({
+  name: z.string().min(2).max(100),
 });
 
-const updatePermissionSchema = Joi.object({
-    name: Joi.string().min(2).max(100).optional()
+const updatePermissionSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
 });
 
 module.exports = { createPermissionSchema, updatePermissionSchema };

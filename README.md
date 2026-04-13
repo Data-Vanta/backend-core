@@ -1,1019 +1,483 @@
-# User Auth Project - Complete Documentation
+# Backend — Complete Documentation
 
 ## 📋 Table of Contents
 
 1. [Project Overview](#project-overview)
-2. [Installation & Setup](#installation--setup)
-3. [Database Schema](#database-schema)
-4. [API Endpoints](#api-endpoints)
-5. [Notification System](#notification-system)
-6. [Features & Scenarios](#features--scenarios)
-7. [Project Structure](#project-structure)
-8. [Usage Examples](#usage-examples)
+2. [Tech Stack](#tech-stack)
+3. [Installation & Setup](#installation--setup)
+4. [Environment Variables](#environment-variables)
+5. [Docker](#docker)
+6. [Database Schema](#database-schema)
+7. [Authentication](#authentication)
+8. [Validation & Error Format](#validation--error-format)
+9. [Rate Limiting](#rate-limiting)
+10. [API Reference](#api-reference)
+11. [Swagger UI](#swagger-ui)
+12. [NPM Scripts](#npm-scripts)
+13. [Project Structure](#project-structure)
 
 ---
 
 ## 🎯 Project Overview
 
-This is a **User Authentication & Team Management System** with automatic notifications. The system allows users to:
+A **User Authentication, Team Management & Data Analysis** backend built with Node.js and Express. It handles:
 
-- Register and verify email
-- Follow other users
-- Create and manage teams
-- Manage files and analyze data
-- Receive automatic notifications for important events
+- User registration, email verification, JWT authentication
+- Team creation and role-based access control
+- File uploads and tabular data analysis pipeline
+- AI-powered chat with dataset context
+- Real-time notification delivery (in-app, email, push)
 
-**Key Features:**
-- ✅ JWT-based authentication
-- ✅ Email verification
-- ✅ Follow/Unfollow system
-- ✅ Team management with roles
-- ✅ File upload & data analysis
-- ✅ Automatic event-based notifications
-- ✅ Multi-channel notification delivery (email, push, in-app)
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Runtime | Node.js (v18+ recommended) |
+| Framework | Express 5.1.0 |
+| Database | PostgreSQL 15 |
+| ORM | Sequelize 6.37.7 |
+| Validation | Zod 4.3.6 |
+| Authentication | JWT (jsonwebtoken 9.0.2) — Bearer-only on protected routes |
+| File Uploads | Multer 2.0.2 (10 MB limit) |
+| Email | Nodemailer 7.0.5 + EJS templates |
+| API Docs | swagger-jsdoc 6.2.8 + swagger-ui-express 5.0.1 (47 paths) |
+| Security | Helmet 8.1.0, express-rate-limit 7.5.1, CORS |
+| Containerisation | Docker Compose (postgres:15, pgAdmin 4) |
 
 ---
 
 ## 🚀 Installation & Setup
 
 ### Prerequisites
-- Node.js v14+
-- PostgreSQL database
-- npm or yarn
+
+- Node.js v18+
+- Docker & Docker Compose (for the database)
+- npm
 
 ### Steps
 
-1. **Clone and Install**
 ```bash
-git clone <repo>
-cd user-auth
+# 1. Clone and install dependencies
+git clone <repo-url>
+cd backend-core
 npm install
-```
 
-2. **Create `.env` file**
-```env
-DATABASE_URL=postgresql://user:password@localhost:5432/user_auth
-JWT_SECRET=your_secret_key_here
-URL=http://localhost:5000
-NODE_ENV=development
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASSWORD=your_password
-```
+# 2. Create the environment file (see Environment Variables below)
+cp .env.example .env   # then edit .env
 
-3. **Initialize Database**
-```bash
-npm run migrate  # or sync models with database
-```
+# 3. Start the Postgres container
+docker compose up -d
 
-4. **Start Server**
-```bash
+# 4. Seed roles and permissions
+npm run seed
+
+# 5. Start the development server
 npm start
 ```
 
-Server runs on `http://localhost:5000`
+Server listens on `http://localhost:3001` (or the port set in `.env`).
+
+---
+
+## ⚙️ Environment Variables
+
+Create a `.env` file in the project root with the following keys:
+
+```env
+# Database — must match docker-compose.yml
+DB_STRING=postgres://testuser:testpass@localhost:5433/testdb
+
+# JSON Web Token
+JWT_SECRET=your_super_secret_key
+
+# Public URL of this API (used in email links)
+URL=http://localhost:3001
+
+# Frontend origin (used for CORS + password-reset redirect)
+FRONTEND_URL=http://localhost:3000
+
+# Nodemailer / SMTP
+EMAIL_USER=your_email@gmail.com
+EMAIL_PASSWORD=your_app_password
+
+# Optional
+NODE_ENV=development
+PORT=3001
+```
+
+> **Note:** The Docker Compose database listens on host port **5433** (mapped to container port 5432).
+
+---
+
+## 🐳 Docker
+
+The `docker-compose.yml` spins up two services:
+
+| Service | Image | Host Port | Credentials |
+|---|---|---|---|
+| PostgreSQL 15 | `postgres:15` | **5433** | `testuser` / `testpass` / db `testdb` |
+| pgAdmin 4 | `dpage/pgadmin4:latest` | **5050** | `admin@admin.com` / `admin123` |
+
+```bash
+docker compose up -d      # start
+docker compose down       # stop (data persisted in Docker volumes)
+docker compose down -v    # stop and wipe volumes
+```
+
+After starting pgAdmin at `http://localhost:5050`, add a new server:
+- Host: `postgres` (the service name)
+- Port: `5432`
+- Username / Password: `testuser` / `testpass`
 
 ---
 
 ## 🗄️ Database Schema
 
-### Users Table
-```sql
-id (UUID, PK)
-name (VARCHAR)
-email (VARCHAR, UNIQUE)
-password (VARCHAR, hashed)
-isVerified (BOOLEAN, default: false)
-role (ENUM: 'Admin', 'User')
-created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
-```
+### Users
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID PK | auto-generated |
+| `name` | VARCHAR | |
+| `email` | VARCHAR UNIQUE | |
+| `password` | VARCHAR | bcrypt hashed |
+| `isVerified` | BOOLEAN | default `false` |
+| `role` | ENUM | `'Admin'`, `'User'` |
+| `created_at` / `updated_at` | TIMESTAMP | |
 
-### Follows Table
-```sql
-id (UUID, PK)
-follower_id (UUID, FK → users.id)
-followee_id (UUID, FK → users.id)
-created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
-UNIQUE(follower_id, followee_id)
-```
+### Teams
+| Column | Type | Notes |
+|---|---|---|
+| `team_id` | INTEGER PK | auto-increment |
+| `name` | VARCHAR | |
+| `description` | TEXT | |
+| `created_at` | TIMESTAMP | |
 
-### Teams Table
-```sql
-team_id (INTEGER, PK, auto-increment)
-name (VARCHAR)
-description (TEXT)
-created_at (TIMESTAMP)
-```
+### TeamMembers
+| Column | Type | Notes |
+|---|---|---|
+| `team_id` | INTEGER PK FK | → teams |
+| `user_id` | UUID PK FK | → users |
+| `role_id` | INTEGER FK | → roles |
 
-### TeamMembers Table
-```sql
-team_id (INTEGER, PK, FK → teams.team_id)
-user_id (UUID, PK, FK → users.id)
-role_id (INTEGER, FK → roles.role_id)
-```
+### Roles / Permissions
+Standard RBAC: `roles(role_id, name)` linked to `permissions(perm_id, name)` via `role_permissions`.
 
-### Notifications Table
-```sql
-id (UUID, PK)
-user_id (UUID, FK → users.id)
-type (VARCHAR(50))
-data (JSONB)
-read_at (TIMESTAMP, nullable)
-delivery_meta (JSONB)
-created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
-```
+### Files
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID PK | |
+| `userId` | UUID FK | → users |
+| `originalFilename` | VARCHAR | |
+| `storagePath` | VARCHAR | |
+| `mimetype` | VARCHAR | |
+| `sizeInBytes` | INTEGER | |
+| `status` | VARCHAR | |
 
-### Files Table
-```sql
-id (UUID, PK)
-userId (UUID, FK → users.id)
-originalFilename (VARCHAR)
-storagePath (VARCHAR)
-mimetype (VARCHAR)
-sizeInBytes (INTEGER)
-backupStoragePath (VARCHAR, nullable)
-status (VARCHAR)
-created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
-```
+### AnalysisResults
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID PK | |
+| `fileId` | UUID FK | → files |
+| `metadata` | JSONB | |
+| `summaryStatistics` | JSONB | |
+| `missingValues` | JSONB | |
+| `uniqueValues` | JSONB | |
+| `status` | VARCHAR | `PENDING`, `COMPLETED`, `FAILED` |
 
-### AnalysisResults Table
-```sql
-id (UUID, PK)
-fileId (UUID, FK → files.id)
-metadata (JSONB)
-summaryStatistics (JSONB)
-missingValues (JSONB)
-uniqueValues (JSONB)
-status (VARCHAR: 'PENDING', 'COMPLETED', 'FAILED')
-errorMessage (TEXT, nullable)
-created_at (TIMESTAMP)
-updated_at (TIMESTAMP)
-```
+### Notifications
+| Column | Type | Notes |
+|---|---|---|
+| `id` | UUID PK | |
+| `user_id` | UUID FK | → users |
+| `type` | VARCHAR(50) | |
+| `data` | JSONB | |
+| `read_at` | TIMESTAMP | nullable |
+| `delivery_meta` | JSONB | |
 
 ---
 
-## 🔌 API Endpoints
+## 🔐 Authentication
 
-### Authentication Endpoints
+All protected routes require a **Bearer token** in the `Authorization` header:
 
-#### 1. Register User
 ```
-POST /api/v1/auth/signup
+Authorization: Bearer <jwt_token>
 ```
-**Body:**
+
+**Token lifecycle:**
+
+| Flow | How the token is passed |
+|---|---|
+| Protected API calls | `Authorization: Bearer <token>` header |
+| Email verification link | URL path param — `GET /auth/verify-email/:token` |
+| Password reset link | URL path param — `GET /auth/reset-password/:token` → `POST /auth/change-password/:token` |
+
+The `x-auth-token` header is **not** supported.
+
+**Roles:** `Admin` can manage users, roles, and permissions. `User` has standard access.
+
+---
+
+## ✅ Validation & Error Format
+
+All request bodies are validated with **Zod**. Payloads are capped at **100 KB**.
+
+A validation failure returns HTTP **400** with:
+
 ```json
 {
-  "name": "John Doe",
-  "email": "john@example.com",
-  "password": "securePassword123"
+  "status": "fail",
+  "errors": [
+    { "field": "email", "message": "Invalid email address" }
+  ]
 }
 ```
-**Response:** User created, verification email sent
 
 ---
 
-#### 2. Verify Email
-```
-GET /api/v1/auth/verify-email?token=<JWT_TOKEN>
-```
-**Response:** Email verified, notification created
+## 🚦 Rate Limiting
+
+Rate limiters are applied on sensitive auth endpoints to prevent brute-force attacks:
+
+| Endpoint group | Window | Max requests |
+|---|---|---|
+| Sign-in | 15 min | 10 |
+| Sign-up | 1 hour | 5 |
+| Forget password | 1 hour | 5 |
+| Token actions (verify / reset) | 15 min | 10 |
 
 ---
 
-#### 3. Sign In
-```
-POST /api/v1/auth/signin
-```
-**Body:**
+## 📡 API Reference
+
+All routes are prefixed with `/api/v1`. Authentication column: 🔒 = Bearer token required.
+
+### Auth
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/auth/signup` | | Register a new user |
+| `POST` | `/auth/signin` | | Sign in, returns JWT |
+| `GET` | `/auth/verify-email/:token` | | Verify email via link |
+| `POST` | `/auth/forget-password` | | Send password-reset email |
+| `GET` | `/auth/reset-password/:token` | | Render reset-password form |
+| `POST` | `/auth/change-password/:token` | | Submit new password |
+| `GET` | `/auth/me` | 🔒 | Get current user info |
+
+**Sign-up body:**
 ```json
-{
-  "email": "john@example.com",
-  "password": "securePassword123"
-}
+{ "name": "Jane Doe", "email": "jane@example.com", "password": "Secret123!" }
 ```
-**Response:**
+
+**Sign-in response:**
 ```json
-{
-  "token": "jwt_token_here",
-  "user": { "id", "name", "email", "role" }
-}
+{ "status": "success", "token": "<jwt>", "user": { "id": "...", "name": "...", "email": "...", "role": "User" } }
 ```
 
 ---
 
-#### 4. Forget Password
-```
-POST /api/v1/auth/forget-password
-```
-**Body:**
+### Users
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/user` | 🔒 | List users (paginated: `?limit=&offset=`) |
+| `GET` | `/user/:id` | 🔒 | Get user by ID |
+| `PUT` | `/user/:id` | 🔒 | Update user name |
+| `DELETE` | `/user/:id` | 🔒 | Delete user |
+
+`PUT /user/:id` body:
 ```json
-{
-  "email": "john@example.com"
-}
-```
-**Response:** Reset email sent
-
----
-
-#### 5. Change Password
-```
-POST /api/v1/auth/change-password
-```
-**Body:**
-```json
-{
-  "token": "reset_token",
-  "newPassword": "newPassword123"
-}
+{ "name": "Updated Name" }
 ```
 
 ---
 
-### User Endpoints
+### Profile
 
-#### 1. Get All Users
-```
-GET /api/v1/users
-```
-**Response:** List of all users
-
----
-
-#### 2. Get User by ID
-```
-GET /api/v1/users/:id
-```
-**Response:** Single user object
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/profile` | 🔒 | Create profile |
+| `GET` | `/profile/me` | 🔒 | Get own profile |
+| `GET` | `/profile/:id` | 🔒 | Get profile by user ID |
+| `POST` | `/profile/:id` | 🔒 | Update profile fields |
+| `DELETE` | `/profile/:id` | 🔒 | Delete profile |
+| `PUT` | `/profile/:id/password` | 🔒 | Change password |
+| `POST` | `/profile/:id/profile-picture` | 🔒 | Upload profile picture |
 
 ---
 
-#### 3. Update User
-```
-PUT /api/v1/users/:id
-```
-**Body:**
-```json
-{
-  "name": "Updated Name",
-  "email": "newemail@example.com"
-}
-```
+### Teams
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/team` | 🔒 | Create a team |
+| `GET` | `/team` | 🔒 | List all teams |
+| `GET` | `/team/:team_id` | 🔒 | Get team details |
+| `PUT` | `/team/:team_id` | 🔒 | Update team |
+| `DELETE` | `/team/:team_id` | 🔒 | Delete team |
+| `POST` | `/team/:team_id/members` | 🔒 | Add member (body: `{ email, roleName }`) |
+| `GET` | `/team/:team_id/members` | 🔒 | List members |
+| `PUT` | `/team/:team_id/members/:user_id/role` | 🔒 | Update member role (body: `{ role_id }`) |
+| `DELETE` | `/team/:team_id/members/:user_id` | 🔒 | Remove member |
 
 ---
 
-#### 4. Delete User
-```
-DELETE /api/v1/users/:id
-```
+### Roles
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/role` | 🔒 | Create role |
+| `GET` | `/role` | 🔒 | List roles |
+| `GET` | `/role/:role_id` | 🔒 | Get role |
+| `PUT` | `/role/:role_id` | 🔒 | Update role |
+| `DELETE` | `/role/:role_id` | 🔒 | Delete role |
+| `POST` | `/role/:role_id/permissions` | 🔒 | Assign one permission (body: `{ perm_id }`) |
+| `POST` | `/role/:role_id/permissions/bulk` | 🔒 | Assign multiple (body: `{ perm_ids: [int] }`) |
+| `DELETE` | `/role/:role_id/permissions/:perm_id` | 🔒 | Remove permission |
 
 ---
 
-### Follow System Endpoints
+### Permissions
 
-#### 1. Follow a User
-```
-POST /api/v1/users/:followeeId/follow
-Authorization: Bearer <JWT>
-```
-**Response:** Follow created + notification sent to followee
-
----
-
-#### 2. Unfollow a User
-```
-DELETE /api/v1/users/:followeeId/follow
-Authorization: Bearer <JWT>
-```
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/permission` | 🔒 | Create permission |
+| `GET` | `/permission/:perm_id` | 🔒 | Get permission |
+| `PUT` | `/permission/:perm_id` | 🔒 | Update permission |
+| `DELETE` | `/permission/:perm_id` | 🔒 | Delete permission |
 
 ---
 
-#### 3. Get User's Followers
-```
-GET /api/v1/users/:userId/followers?page=1&limit=20
-Authorization: Bearer <JWT>
-```
+### Files
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/file/upload` | 🔒 | Upload a file (multipart/form-data, field `file`, max 10 MB) |
+| `GET` | `/file` | 🔒 | List own files |
 
 ---
 
-#### 4. Get User's Following
-```
-GET /api/v1/users/:userId/following?page=1&limit=20
-Authorization: Bearer <JWT>
-```
+### Data Processing
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/process/:fileId/analyze` | 🔒 | Analyze file (statistics, missing values) |
+| `POST` | `/process/:fileId/normalize-columns` | 🔒 | Normalize columns (body: `{ column, strategy }`) |
+| `POST` | `/process/:fileId/handle-missing` | 🔒 | Handle missing values |
+| `POST` | `/process/:fileId/rollback` | 🔒 | Roll back last transformation |
 
 ---
 
-#### 5. Check if Following
-```
-GET /api/v1/users/:followerId/is-following/:followeeId
-Authorization: Bearer <JWT>
-```
+### Chat
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/chat/sessions` | 🔒 | Create session (body: `{ title?, fileId? }`) |
+| `GET` | `/chat/sessions` | 🔒 | List sessions |
+| `GET` | `/chat/sessions/:sessionId` | 🔒 | Get session |
+| `DELETE` | `/chat/sessions/:sessionId` | 🔒 | Delete session |
+| `POST` | `/chat` | 🔒 | Send message (body: `{ message, fileId?, sessionId? }`) |
+| `GET` | `/chat/preview/:fileId` | 🔒 | Preview file data for chat |
+| `GET` | `/chat/preview/lakehouse/:jobId` | 🔒 | Preview lakehouse job result |
 
 ---
 
-### Team Endpoints
+### Notifications
 
-#### 1. Create Team
-```
-POST /api/v1/teams
-Authorization: Bearer <JWT>
-```
-**Body:**
-```json
-{
-  "name": "Development Team",
-  "description": "Core development team"
-}
-```
-
----
-
-#### 2. Get All Teams
-```
-GET /api/v1/teams
-Authorization: Bearer <JWT>
-```
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/notifications` | 🔒 | Create notification |
+| `GET` | `/notifications` | 🔒 | List notifications |
+| `GET` | `/notifications/unread/count` | 🔒 | Count of unread |
+| `GET` | `/notifications/unread` | 🔒 | Unread notifications |
+| `GET` | `/notifications/type/:type` | 🔒 | Filter by type |
+| `PUT` | `/notifications/read/all` | 🔒 | Mark all as read |
+| `PUT` | `/notifications/read/multiple` | 🔒 | Mark multiple as read |
+| `POST` | `/notifications/cleanup` | 🔒 | Delete old notifications (body: `{ days }`) |
+| `GET` | `/notifications/:id` | 🔒 | Get notification |
+| `DELETE` | `/notifications/:id` | 🔒 | Delete notification |
+| `PUT` | `/notifications/:id/read` | 🔒 | Mark one as read |
+| `PATCH` | `/notifications/:id/delivery` | 🔒 | Update delivery metadata |
 
 ---
 
-#### 3. Get Team by ID
+## 📖 Swagger UI
+
+Interactive API documentation is available at:
+
 ```
-GET /api/v1/teams/:team_id
-Authorization: Bearer <JWT>
+http://localhost:3001/api-docs
 ```
+
+The spec covers all **47 paths** across 10 modules. Click **Authorize** and enter your Bearer token to test protected endpoints directly in the browser.
 
 ---
 
-#### 4. Update Team
-```
-PUT /api/v1/teams/:team_id
-Authorization: Bearer <JWT>
-```
+## 📦 NPM Scripts
+
+| Script | Command | Description |
+|---|---|---|
+| `start` | `nodemon src/index.js` | Start dev server with auto-reload |
+| `seed` | `node src/seeds/seedRolesPermissions.js` | Seed roles & permissions |
+| `check:associations` | `node src/seeds/checkAssociations.js` | Verify model associations |
+| `audit:security` | `node scripts/security/run-security-audit.js` | Run OWASP security audit |
+| `audit:security:validate` | `…validate-report.js --run-audit --write-summary` | Audit + write compliance summary |
+| `test:setup` | `node scripts/setup-test-data.js` | Create test data in DB |
+| `test:analyze` | `node scripts/run-analyze.js` | Test file analysis pipeline |
+| `test:normalize` | `node scripts/run-normalize.js` | Test column normalization |
+| `test:handle-missing` | `node scripts/run-handle-missing.js` | Test missing-value handling |
+| `test:rollback` | `node scripts/run-rollback.js` | Test rollback |
+| `test:process:all` | `node scripts/run-all-process-tests.js` | Run full process test suite |
 
 ---
 
-#### 5. Delete Team
+## 🗂️ Project Structure
+
+```
+backend-core/
+├── docker-compose.yml
+├── package.json
+├── src/
+│   ├── index.js                     # Entry point (starts server)
+│   ├── app.js                       # Express app bootstrap, middleware stack
+│   ├── api/
+│   │   ├── auth/                    # Registration, login, email verify, password reset
+│   │   ├── chat/                    # AI chat sessions + dataset preview
+│   │   ├── file/                    # File upload & listing
+│   │   ├── notification/            # CRUD + delivery tracking for notifications
+│   │   ├── permission/              # Permission management
+│   │   ├── process/                 # Data analysis pipeline (analyze, normalize, rollback)
+│   │   ├── profile/                 # User profiles & profile pictures
+│   │   ├── role/                    # Role management + permission assignment
+│   │   ├── team/                    # Team CRUD + member management
+│   │   └── user/                    # User CRUD with pagination
+│   ├── config/
+│   │   ├── database.js              # Sequelize connection
+│   │   └── swagger.js               # OpenAPI 3.0 spec (swagger-jsdoc)
+│   ├── db/
+│   │   └── index.js                 # Model loader
+│   ├── middlewares/
+│   │   ├── auth.middleware.js       # validateAuth (Bearer-only) + restrictTo RBAC
+│   │   ├── validate.js              # Zod request validation middleware
+│   │   ├── auth-rate-limit.middleware.js
+│   │   ├── error.handler.js
+│   │   ├── role.middleware.js
+│   │   ├── teamPermission.middleware.js
+│   │   └── upload.middleware.js     # Multer config (10 MB limit)
+│   ├── seeds/
+│   │   └── seedRolesPermissions.js  # Initial roles & permissions
+│   ├── templates/email/             # EJS email templates
+│   └── utils/
+│       ├── ApiResponse.js
+│       ├── bcrypt.js
+│       ├── mailer.js
+│       └── dataframe-wrapper.js
+├── scripts/
+│   ├── run-*.js                     # Process pipeline test runners
+│   └── security/                   # OWASP audit tooling
+├── specs/                           # Feature specs, audit plans, task lists
+├── postman/                         # Postman collection + environment
+└── reports/security/                # Generated security audit reports
 ```
-DELETE /api/v1/teams/:team_id
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 6. Add Team Member
-```
-POST /api/v1/teams/:team_id/members
-Authorization: Bearer <JWT>
-```
-**Body:**
-```json
-{
-  "email": "user@example.com",
-  "roleName": "Editor"
-}
-```
-**Response:** User added + notification sent to new member
-
----
-
-#### 7. Remove Team Member
-```
-DELETE /api/v1/teams/:team_id/members/:user_id
-Authorization: Bearer <JWT>
-```
-**Response:** User removed + notification sent
-
----
-
-#### 8. Get Team Members
-```
-GET /api/v1/teams/:team_id/members
-Authorization: Bearer <JWT>
-```
-
----
-
-### Notification Endpoints
-
-#### 1. Get All Notifications
-```
-GET /api/v1/notifications?page=1&limit=20
-Authorization: Bearer <JWT>
-```
-**Response:** User's notifications with pagination
-
----
-
-#### 2. Get Unread Notifications
-```
-GET /api/v1/notifications/unread?page=1&limit=20
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 3. Get Unread Count
-```
-GET /api/v1/notifications/unread/count
-Authorization: Bearer <JWT>
-```
-**Response:**
-```json
-{
-  "unreadCount": 5
-}
-```
-
----
-
-#### 4. Get Notifications by Type
-```
-GET /api/v1/notifications/type/:type?page=1&limit=20
-Authorization: Bearer <JWT>
-```
-**Types:** `new_follower`, `email_verified`, `added_to_team`, `removed_from_team`, `new_feature`, etc.
-
----
-
-#### 5. Get Single Notification
-```
-GET /api/v1/notifications/:id
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 6. Mark as Read
-```
-PUT /api/v1/notifications/:id/read
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 7. Mark Multiple as Read
-```
-PUT /api/v1/notifications/read/multiple
-Authorization: Bearer <JWT>
-```
-**Body:**
-```json
-{
-  "notificationIds": ["id1", "id2", "id3"]
-}
-```
-
----
-
-#### 8. Mark All as Read
-```
-PUT /api/v1/notifications/read/all
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 9. Delete Notification
-```
-DELETE /api/v1/notifications/:id
-Authorization: Bearer <JWT>
-```
-
----
-
-### File Endpoints
-
-#### 1. Upload File
-```
-POST /api/v1/files/upload
-Authorization: Bearer <JWT>
-Content-Type: multipart/form-data
-```
-**Form Data:** `file` (binary)
-
----
-
-#### 2. Get User's Files
-```
-GET /api/v1/files
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 3. Get File by ID
-```
-GET /api/v1/files/:id
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 4. Delete File
-```
-DELETE /api/v1/files/:id
-Authorization: Bearer <JWT>
-```
-
----
-
-### Process/Analysis Endpoints
-
-#### 1. Analyze File
-```
-POST /api/v1/process/analyze/:fileId
-Authorization: Bearer <JWT>
-```
-**Response:** Analysis results with metadata, statistics, missing values
-
----
-
-#### 2. Handle Missing Values
-```
-POST /api/v1/process/handle-missing/:fileId
-Authorization: Bearer <JWT>
-```
-**Body:**
-```json
-{
-  "column": "age",
-  "strategy": "mean|median|mode|fill|drop",
-  "fillValue": 0
-}
-```
-
----
-
-#### 3. Normalize Column Names
-```
-POST /api/v1/process/normalize/:fileId
-Authorization: Bearer <JWT>
-```
-
----
-
-#### 4. Rollback File
-```
-POST /api/v1/process/rollback/:fileId
-Authorization: Bearer <JWT>
-```
-
----
-
-## 🔔 Notification System
-
-### Automatic Notification Scenarios
-
-#### 1. **New Follower Notification**
-**When:** User A follows User B
-**Type:** `new_follower`
-**Recipient:** User B
-**Data:**
-```json
-{
-  "follower_id": "uuid",
-  "follower_name": "John Doe",
-  "follower_email": "john@example.com",
-  "profile_url": "/users/uuid"
-}
-```
-**Message:** Auto-generated or custom
-
----
-
-#### 2. **Email Verification Notification**
-**When:** User verifies their email address
-**Type:** `email_verified`
-**Recipient:** The user who verified
-**Data:**
-```json
-{
-  "email": "user@example.com",
-  "verified_at": "2026-02-23T10:00:00Z",
-  "message": "Your email has been successfully verified!"
-}
-```
-
----
-
-#### 3. **Added to Team Notification**
-**When:** Team owner adds a user to team
-**Type:** `added_to_team`
-**Recipient:** The added user
-**Data:**
-```json
-{
-  "team_id": 1,
-  "team_name": "Development Team",
-  "team_description": "Core team",
-  "role": "Editor",
-  "message": "You have been added to the team \"Development Team\""
-}
-```
-
----
-
-#### 4. **Removed from Team Notification**
-**When:** Team owner removes a user from team
-**Type:** `removed_from_team`
-**Recipient:** The removed user
-**Data:**
-```json
-{
-  "team_id": 1,
-  "team_name": "Development Team",
-  "message": "You have been removed from the team \"Development Team\""
-}
-```
-
----
-
-#### 5. **System Broadcast Notifications**
-**When:** Admin broadcasts feature update, maintenance, etc.
-**Types:** `new_feature`, `feature_update`, `maintenance`, `security_update`, `bug_fix`, etc.
-**Recipients:** All verified users
-**Data Example:**
-```json
-{
-  "feature_name": "Dark Mode",
-  "feature_description": "New dark theme available",
-  "message": "🎉 New Feature: Dark Mode"
-}
-```
-
----
-
-### Notification Object Structure
-```json
-{
-  "id": "uuid",
-  "user_id": "uuid",
-  "type": "new_follower",
-  "data": {
-    "follower_name": "John",
-    "message": "John followed you"
-  },
-  "read_at": null,
-  "delivery_meta": {
-    "email": "pending",
-    "push": "pending",
-    "in_app": "delivered"
-  },
-  "created_at": "2026-02-23T10:00:00Z",
-  "updated_at": "2026-02-23T10:00:00Z"
-}
-```
-
----
-
-### Delivery Status Values
-- `pending` - Queued for delivery
-- `sent` - Successfully sent
-- `failed` - Failed to send
-- `skipped` - Intentionally not sent
-- `bounced` - Email bounced
-
----
-
-## 📦 Features & Scenarios
-
-### User Registration Flow
-```
-1. User calls POST /api/v1/auth/signup
-2. System creates user (isVerified = false)
-3. System sends verification email
-4. User clicks verification link
-5. System marks email as verified → EMAIL_VERIFIED notification created
-```
-
-### Follow Flow
-```
-1. User A calls POST /api/v1/users/B_ID/follow
-2. System creates follow relationship
-3. NEW_FOLLOWER notification created for User B
-4. User B receives notification immediately
-```
-
-### Team Addition Flow
-```
-1. Team owner calls POST /api/v1/teams/ID/members
-2. System adds user to team
-3. ADDED_TO_TEAM notification created for new member
-4. New member receives notification
-5. User sees in notifications list with team details
-```
-
-### System Feature Broadcast
-```
-1. Admin broadcasts new feature (via internal service call)
-2. System calls broadcastToAllUsers('new_feature', {...})
-3. Notification created for EVERY verified user
-4. All users see notification in their list
-```
-
----
-
-## 📁 Project Structure
-
-```
-src/
-├── api/
-│   ├── auth/
-│   │   ├── auth.controller.js
-│   │   ├── auth.service.js
-│   │   ├── auth.route.js
-│   │   └── auth.validation.js
-│   ├── user/
-│   │   ├── user.model.js
-│   │   ├── user.repository.js
-│   │   ├── user.service.js
-│   │   ├── follow.model.js        ← New
-│   │   ├── follow.repository.js   ← New
-│   │   └── user.route.js
-│   ├── notification/
-│   │   ├── notification.model.js
-│   │   ├── notification.repository.js
-│   │   ├── notification.service.js
-│   │   ├── notification.controller.js
-│   │   ├── notification.route.js
-│   │   ├── notification.validation.js
-│   │   └── NOTIFICATION_API.md
-│   ├── team/
-│   │   ├── team.model.js
-│   │   ├── team.repository.js
-│   │   ├── team.service.js
-│   │   ├── team.controller.js
-│   │   ├── team.route.js
-│   │   ├── teamMember.model.js
-│   │   └── team.validation.js
-│   ├── file/
-│   │   ├── file.model.js
-│   │   ├── file.repository.js
-│   │   ├── file.service.js
-│   │   ├── file.controller.js
-│   │   ├── file.route.js
-│   │   └── file.validation.js
-│   └── process/
-│       ├── process.model.js
-│       ├── process.repository.js
-│       ├── process.service.js
-│       ├── process.controller.js
-│       ├── process.route.js
-│       └── process.validation.js
-├── config/
-│   └── database.js
-├── middlewares/
-│   ├── auth.middleware.js
-│   ├── error.handler.js
-│   ├── validate.js
-│   ├── upload.js
-│   └── async.handler.js
-├── utils/
-│   ├── ApiResponse.js
-│   ├── bcrypt.js
-│   ├── mailer.js
-│   └── dataframe-wrapper.js
-├── app.js
-└── index.js
-```
-
----
-
-## 💡 Usage Examples
-
-### Example 1: User Registration with Email Verification
-```javascript
-// 1. User registers
-POST /api/v1/auth/signup
-{
-  "name": "Alice",
-  "email": "alice@example.com",
-  "password": "secure123"
-}
-
-// 2. System sends verification email
-// 3. User clicks link: /api/v1/auth/verify-email?token=JWT_TOKEN
-
-// 4. User receives EMAIL_VERIFIED notification:
-{
-  "type": "email_verified",
-  "data": {
-    "email": "alice@example.com",
-    "message": "Your email has been successfully verified!"
-  }
-}
-```
-
----
-
-### Example 2: Following User Flow
-```javascript
-// User John (id: uuid-john) follows User Alice (id: uuid-alice)
-
-POST /api/v1/users/uuid-alice/follow
-Authorization: Bearer <JWT>
-
-// Result:
-// 1. Follow relationship created
-// 2. Alice receives NEW_FOLLOWER notification:
-{
-  "type": "new_follower",
-  "data": {
-    "follower_name": "John",
-    "follower_id": "uuid-john",
-    "profile_url": "/users/uuid-john"
-  }
-}
-
-// 3. Alice checks notifications:
-GET /api/v1/notifications
-// See John's follow notification
-```
-
----
-
-### Example 3: Team Member Addition
-```javascript
-// Team owner adds user to team
-
-POST /api/v1/teams/1/members
-Authorization: Bearer <JWT>
-{
-  "email": "bob@example.com",
-  "roleName": "Editor"
-}
-
-// Result:
-// 1. Bob added to team
-// 2. Bob receives ADDED_TO_TEAM notification:
-{
-  "type": "added_to_team",
-  "data": {
-    "team_name": "Development Team",
-    "role": "Editor",
-    "message": "You have been added to the team \"Development Team\""
-  }
-}
-
-// 3. Bob can now see notifications:
-GET /api/v1/notifications/type/added_to_team
-// See team invitation
-```
-
----
-
-### Example 4: System Broadcast (Feature Release)
-```javascript
-// Internal call from admin dashboard or cron job:
-
-const notificationService = new NotificationService();
-
-await notificationService.broadcastToAllUsers(
-  'new_feature',
-  {
-    feature_name: 'Dark Mode',
-    feature_description: 'Toggle dark theme in settings',
-    enabled_at: new Date().toISOString()
-  },
-  { email: 'pending', push: 'pending', in_app: 'delivered' }
-);
-
-// Result:
-// Every verified user receives:
-{
-  "type": "new_feature",
-  "data": {
-    "feature_name": "Dark Mode",
-    "message": "🎉 New Feature: Dark Mode"
-  }
-}
-```
-
----
-
-### Example 5: Check Unread Notifications
-```javascript
-// Get unread count
-GET /api/v1/notifications/unread/count
-Authorization: Bearer <JWT>
-
-Response:
-{
-  "unreadCount": 5
-}
-
-// Get unread notifications
-GET /api/v1/notifications/unread
-Authorization: Bearer <JWT>
-
-Response:
-{
-  "notifications": [
-    {
-      "id": "uuid",
-      "type": "new_follower",
-      "data": { "follower_name": "John", ... },
-      "read_at": null
-    },
-    ...
-  ],
-  "pagination": { "total": 5, "page": 1, "limit": 20, "pages": 1 }
-}
-
-// Mark all as read
-PUT /api/v1/notifications/read/all
-Authorization: Bearer <JWT>
-```
-
----
-
-## 🔐 Security Notes
-
-1. **JWT Authentication** - All endpoints (except auth) require Bearer token
-2. **Password Hashing** - Bcrypt with 10 salt rounds
-3. **Email Verification** - Token expires in default JWT expiry
-4. **User Isolation** - Users can only access their own notifications
-5. **Role-based Access** - Only admins can perform certain actions
-6. **SQL Injection Prevention** - Using Sequelize ORM
-
----
-
-## 🐛 Error Handling
-
-All errors follow this format:
-```json
-{
-  "statusCode": 400,
-  "message": "Error description",
-  "success": false
-}
-```
-
-Common error codes:
-- `400` - Bad request
-- `401` - Unauthorized
-- `403` - Forbidden
-- `404` - Not found
-- `409` - Conflict (duplicate email, already following, etc.)
-- `500` - Server error
-
----
-
-## 📝 Common Workflows
-
-### Workflow 1: Complete User Journey
-```
-1. Sign up → Email sent
-2. Verify email → Email verified notification
-3. View profile
-4. Follow another user → Follower gets notification
-5. Create team
-6. Invite team members → Members get notifications
-7. Upload file
-8. Analyze file
-9. View notifications
-```
-
-### Workflow 2: Team Collaboration
-```
-1. Create team
-2. Invite users (each user gets added_to_team notification)
-3. Upload files to team
-4. Analyze data
-5. Manage roles
-6. Remove members (removed_from_team notification)
-```
-
----
-
-## 🛠️ Maintenance
-
-### Cleanup Old Notifications
-```javascript
-// Can be called from cron job (internal, no API endpoint)
-await notificationService.cleanupOldNotifications(30); // 30 days
-```
-
-### Monitor Database
-- Check `/notifications` table size
-- Archive old notifications if needed
-- Monitor query performance
-
----
-
-## 📞 Support
-
-For issues or questions:
-1. Check the API documentation above
-2. Review error messages
-3. Check request body format
-4. Verify JWT token is valid
-5. Check database connection
-
----
-
-**Last Updated:** February 23, 2026
-**Version:** 1.0.0
